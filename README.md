@@ -1,8 +1,16 @@
 # AdPilot — AI Meta Ads Dashboard
 
-A dashboard for small businesses that automates, optimizes, and generates AI-driven advertising campaigns for Facebook and Instagram (Meta Ads), using ML for predictive budget allocation/targeting and LLMs for ad copy and creative strategy.
+A multi-business dashboard for small-to-medium e-commerce brands and agencies that automates, optimizes, and generates AI-driven advertising campaigns for Facebook and Instagram (Meta Ads), using ML for predictive budget allocation/targeting and LLMs for ad copy and creative strategy.
 
 Stack: **React + TypeScript (Vite)** on **Netlify**, backed by **Supabase** (Postgres, Auth, RLS).
+
+## Data model
+
+- `users_profile` — one row per authenticated user (`auth.users`).
+- `workspaces` / `workspace_members` — a workspace represents one brand/business; users can belong to and switch between several. Roles: `owner`, `admin`, `member`.
+- `campaigns` — scoped to a workspace, with a `platforms` array (`facebook`/`instagram`, either or both) driving Meta ad placement targeting.
+- `store_connections` — per-workspace e-commerce integration metadata (Shopify, WooCommerce, or a custom REST catalog).
+- `integration_secrets` — access tokens for store connections. RLS is enabled with **no** policies, so the anon-key Data API can never read/write it; only server-side code with the `service_role` key (e.g. a Supabase Edge Function) can reach it.
 
 ## Local development
 

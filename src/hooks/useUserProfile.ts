@@ -4,8 +4,6 @@ import { supabase } from '../lib/supabaseClient';
 interface UserProfile {
   id: string;
   full_name: string | null;
-  business_name: string | null;
-  meta_ad_account_id: string | null;
 }
 
 export function useUserProfile(userId: string | undefined) {
@@ -24,7 +22,7 @@ export function useUserProfile(userId: string | undefined) {
 
     supabase
       .from('users_profile')
-      .select('id, full_name, business_name, meta_ad_account_id')
+      .select('id, full_name')
       .eq('id', userId)
       .single()
       .then(({ data, error }) => {
