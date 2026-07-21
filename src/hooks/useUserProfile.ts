@@ -8,31 +8,36 @@ interface UserProfile {
   meta_ad_account_id: string | null;
 }
 
-export function useUserProfile() {
+export function useUserProfile(userId: string | undefined) {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    async function fetchProfile() {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        setLoading(false);
-        return;
-      }
-
-      const { data, error } = await supabase
-        .from('users_profile')
-        .select('id, full_name, business_name, meta_ad_account_id')
-        .eq('id', user.id)
-        .single();
-
-      if (error) console.error('Error fetching profile:', error.message);
-      setProfile(data);
+    if (!userId) {
+      setProfile(null);
       setLoading(false);
+      return;
     }
 
-    fetchProfile();
-  }, []);
+    let cancelled = false;
+    setLoading(true);
+
+    supabase
+      .from('users_profile')
+      .select('id, full_name, business_name, meta_ad_account_id')
+      .eq('id', userId)
+      .single()
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) console.error('Error fetching profile:', error.message);
+        setProfile(data);
+        setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
 
   return { profile, loading };
 }

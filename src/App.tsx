@@ -1,27 +1,47 @@
+import { useAuth } from './hooks/useAuth';
 import { useUserProfile } from './hooks/useUserProfile';
+import { AuthForm } from './components/AuthForm';
 import './App.css';
 
 function App() {
-  const { profile, loading } = useUserProfile();
+  const { user, loading: authLoading, signInWithPassword, signUp, signOut } = useAuth();
+  const { profile, loading: profileLoading } = useUserProfile(user?.id);
+
+  if (authLoading) {
+    return (
+      <div className="app-shell centered">
+        <p className="muted">Loading...</p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="app-shell centered">
+        <AuthForm signInWithPassword={signInWithPassword} signUp={signUp} />
+      </div>
+    );
+  }
 
   return (
     <div className="app-shell">
       <header className="topbar">
         <span className="brand">AdPilot</span>
         <span className="tagline">AI-driven Meta Ads for small business</span>
+        <button type="button" className="link-button" onClick={() => signOut()}>
+          Log out
+        </button>
       </header>
 
       <main className="dashboard">
         <section className="card">
           <h1>Dashboard</h1>
-          {loading ? (
+          {profileLoading ? (
             <p className="muted">Loading your workspace...</p>
-          ) : profile ? (
-            <p>
-              Welcome back, <strong>{profile.full_name ?? 'there'}</strong>.
-            </p>
           ) : (
-            <p className="muted">Sign in to connect your Meta Ads account.</p>
+            <p>
+              Welcome back, <strong>{profile?.full_name ?? user.email}</strong>.
+            </p>
           )}
         </section>
 
