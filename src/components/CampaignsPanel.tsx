@@ -1,22 +1,35 @@
 import { useState, type FormEvent } from 'react';
 import type { Campaign, Platform } from '../hooks/useCampaigns';
+import type { Product } from '../hooks/useProducts';
+import { CampaignDetail } from './CampaignDetail';
 
 interface CampaignsPanelProps {
   campaigns: Campaign[];
   loading: boolean;
+  products: Product[];
+  metaConnected: boolean;
   onCreate: (input: {
     name: string;
     platforms: Platform[];
     dailyBudget: number | null;
   }) => Promise<{ error: string | null }>;
+  onPublish: (campaignId: string) => Promise<{ error: string | null; metaCampaignId?: string }>;
 }
 
-export function CampaignsPanel({ campaigns, loading, onCreate }: CampaignsPanelProps) {
+export function CampaignsPanel({
+  campaigns,
+  loading,
+  products,
+  metaConnected,
+  onCreate,
+  onPublish,
+}: CampaignsPanelProps) {
   const [name, setName] = useState('');
   const [platforms, setPlatforms] = useState<Platform[]>(['facebook', 'instagram']);
   const [dailyBudget, setDailyBudget] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   function togglePlatform(platform: Platform) {
     setPlatforms((prev) =>
@@ -103,12 +116,28 @@ export function CampaignsPanel({ campaigns, loading, onCreate }: CampaignsPanelP
       ) : (
         <ul className="campaign-list">
           {campaigns.map((c) => (
-            <li key={c.id} className="campaign-row">
-              <span className="campaign-name">{c.name}</span>
-              <span className="campaign-platforms">{c.platforms.join(' + ')}</span>
-              <span className="campaign-status">{c.status}</span>
-              {c.daily_budget != null && (
-                <span className="campaign-budget">${c.daily_budget}/day</span>
+            <li key={c.id} className="campaign-item">
+              <button
+                type="button"
+                className="campaign-row"
+                onClick={() => setExpandedId(expandedId === c.id ? null : c.id)}
+              >
+                <span className="campaign-name">{c.name}</span>
+                <span className="campaign-platforms">{c.platforms.join(' + ')}</span>
+                <span className="campaign-status">{c.status}</span>
+                {c.daily_budget != null && (
+                  <span className="campaign-budget">${c.daily_budget}/day</span>
+                )}
+                <span className="muted">{c.publish_status.replace('_', ' ')}</span>
+              </button>
+
+              {expandedId === c.id && (
+                <CampaignDetail
+                  campaign={c}
+                  products={products}
+                  metaConnected={metaConnected}
+                  onPublish={onPublish}
+                />
               )}
             </li>
           ))}

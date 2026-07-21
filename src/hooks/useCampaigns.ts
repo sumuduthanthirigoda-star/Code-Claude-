@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
 
 export type Platform = 'facebook' | 'instagram';
+export type PublishStatus = 'not_published' | 'publishing' | 'published' | 'error';
 
 export interface Campaign {
   id: string;
@@ -9,7 +10,12 @@ export interface Campaign {
   platforms: Platform[];
   status: 'draft' | 'active' | 'paused' | 'completed';
   daily_budget: number | null;
+  meta_campaign_id: string | null;
+  publish_status: PublishStatus;
 }
+
+const SELECT_FIELDS =
+  'id, name, platforms, status, daily_budget, meta_campaign_id, publish_status';
 
 export function useCampaigns(workspaceId: string | null) {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
@@ -26,7 +32,7 @@ export function useCampaigns(workspaceId: string | null) {
     setLoading(true);
     const { data, error } = await supabase
       .from('campaigns')
-      .select('id, name, platforms, status, daily_budget')
+      .select(SELECT_FIELDS)
       .eq('workspace_id', workspaceId)
       .order('created_at', { ascending: false });
 
@@ -57,7 +63,7 @@ export function useCampaigns(workspaceId: string | null) {
         platforms: input.platforms,
         daily_budget: input.dailyBudget,
       })
-      .select('id, name, platforms, status, daily_budget')
+      .select(SELECT_FIELDS)
       .single();
 
     if (error) return { error: error.message };
@@ -66,5 +72,20 @@ export function useCampaigns(workspaceId: string | null) {
     return { error: null };
   }
 
-  return { campaigns, loading, error, createCampaign, refresh };
+  async function publishCampaign(campaignId: string) {
+    setCampaigns((prev) =>
+      prev.map((c) => (c.id === campaignId ? { ...c, publish_status: 'publishing' } : c)),
+    );
+
+    const { data, error } = await supabase.functions.invoke('publish-campaign', {
+      body: { campaignId },
+    });
+
+    await refresh();
+
+    if (error) return { error: error.message };
+    return { error: null, metaCampaignId: data?.metaCampaignId as string | undefined };
+  }
+
+  return { campaigns, loading, error, createCampaign, publishCampaign, refresh };
 }

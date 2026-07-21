@@ -4,7 +4,13 @@ import type { StoreConnection, StoreProvider } from '../hooks/useStoreConnection
 interface StoreConnectionPanelProps {
   connections: StoreConnection[];
   loading: boolean;
-  onAdd: (input: { provider: StoreProvider; storeUrl: string }) => Promise<{ error: string | null }>;
+  onAdd: (input: {
+    provider: StoreProvider;
+    storeUrl: string;
+    accessToken: string;
+    apiKey?: string;
+  }) => Promise<{ error: string | null }>;
+  onSync: (connectionId: string) => Promise<{ error: string | null; synced?: number }>;
 }
 
 const PROVIDER_LABELS: Record<StoreProvider, string> = {
@@ -13,16 +19,25 @@ const PROVIDER_LABELS: Record<StoreProvider, string> = {
   custom_rest: 'Custom REST API',
 };
 
-export function StoreConnectionPanel({ connections, loading, onAdd }: StoreConnectionPanelProps) {
+export function StoreConnectionPanel({ connections, loading, onAdd, onSync }: StoreConnectionPanelProps) {
   const [provider, setProvider] = useState<StoreProvider>('shopify');
   const [storeUrl, setStoreUrl] = useState('');
+  const [accessToken, setAccessToken] = useState('');
+  const [apiKey, setApiKey] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [syncingId, setSyncingId] = useState<string | null>(null);
+  const [syncMessage, setSyncMessage] = useState<string | null>(null);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setSubmitting(true);
-    const { error } = await onAdd({ provider, storeUrl: storeUrl.trim() });
+    const { error } = await onAdd({
+      provider,
+      storeUrl: storeUrl.trim(),
+      accessToken: accessToken.trim(),
+      apiKey: apiKey.trim() || undefined,
+    });
     setSubmitting(false);
 
     if (error) {
@@ -30,7 +45,17 @@ export function StoreConnectionPanel({ connections, loading, onAdd }: StoreConne
       return;
     }
     setStoreUrl('');
+    setAccessToken('');
+    setApiKey('');
     setError(null);
+  }
+
+  async function handleSync(connectionId: string) {
+    setSyncingId(connectionId);
+    setSyncMessage(null);
+    const { error, synced } = await onSync(connectionId);
+    setSyncingId(null);
+    setSyncMessage(error ? `Sync failed: ${error}` : `Synced ${synced ?? 0} products.`);
   }
 
   return (
@@ -55,6 +80,22 @@ export function StoreConnectionPanel({ connections, loading, onAdd }: StoreConne
           onChange={(e) => setStoreUrl(e.target.value)}
           required
         />
+        {provider === 'woocommerce' && (
+          <input
+            type="text"
+            placeholder="Consumer key"
+            value={apiKey}
+            onChange={(e) => setApiKey(e.target.value)}
+            required
+          />
+        )}
+        <input
+          type="password"
+          placeholder={provider === 'woocommerce' ? 'Consumer secret' : 'Access token'}
+          value={accessToken}
+          onChange={(e) => setAccessToken(e.target.value)}
+          required
+        />
         {error && <p className="auth-error">{error}</p>}
         <button type="submit" disabled={submitting}>
           {submitting ? 'Adding...' : 'Add connection'}
@@ -72,10 +113,19 @@ export function StoreConnectionPanel({ connections, loading, onAdd }: StoreConne
               <span>{PROVIDER_LABELS[c.provider]}</span>
               <span className="muted">{c.store_url}</span>
               <span className={`status-badge status-${c.status}`}>{c.status}</span>
+              <button
+                type="button"
+                className="btn btn-small"
+                onClick={() => handleSync(c.id)}
+                disabled={syncingId === c.id}
+              >
+                {syncingId === c.id ? 'Syncing...' : 'Sync now'}
+              </button>
             </li>
           ))}
         </ul>
       )}
+      {syncMessage && <p className="muted">{syncMessage}</p>}
     </section>
   );
 }

@@ -42,24 +42,43 @@ export function useStoreConnections(workspaceId: string | null) {
     refresh();
   }, [refresh]);
 
-  async function addConnection(input: { provider: StoreProvider; storeUrl: string }) {
+  async function addConnection(input: {
+    provider: StoreProvider;
+    storeUrl: string;
+    accessToken: string;
+    apiKey?: string;
+  }) {
     if (!workspaceId) return { error: 'No active workspace' };
 
     const { data, error } = await supabase
       .from('store_connections')
-      .insert({
-        workspace_id: workspaceId,
-        provider: input.provider,
-        store_url: input.storeUrl,
-      })
+      .insert({ workspace_id: workspaceId, provider: input.provider, store_url: input.storeUrl })
       .select('id, provider, store_url, status, last_synced_at')
       .single();
 
     if (error) return { error: error.message };
 
+    const { error: credsError } = await supabase.functions.invoke('save-store-credentials', {
+      body: { connectionId: data.id, accessToken: input.accessToken, apiKey: input.apiKey },
+    });
+
+    if (credsError) {
+      await supabase.from('store_connections').delete().eq('id', data.id);
+      return { error: credsError.message };
+    }
+
     setConnections((prev) => [data, ...prev]);
     return { error: null };
   }
 
-  return { connections, loading, error, addConnection, refresh };
+  async function syncConnection(connectionId: string) {
+    const { data, error } = await supabase.functions.invoke('sync-catalog', {
+      body: { connectionId },
+    });
+    await refresh();
+    if (error) return { error: error.message };
+    return { error: null, synced: data?.synced as number | undefined };
+  }
+
+  return { connections, loading, error, addConnection, syncConnection, refresh };
 }
