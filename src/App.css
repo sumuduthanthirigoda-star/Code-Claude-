@@ -358,3 +358,34 @@
 .connection-row {
   justify-content: space-between;
 }
+
+.assessment-block-editor {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.statement-list {
+  margin: 8px 0;
+  padding-left: 18px;
+  font-size: 14px;
+}
+
+.statement-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.statement-form input,
+.statement-form select {
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text-h);
+}

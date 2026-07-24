@@ -11,6 +11,7 @@ import { WorkspaceSwitcher } from './components/WorkspaceSwitcher';
 import { CampaignsPanel } from './components/CampaignsPanel';
 import { StoreConnectionPanel } from './components/StoreConnectionPanel';
 import { MetaConnectionPanel } from './components/MetaConnectionPanel';
+import { AssessmentPanel } from './components/AssessmentPanel';
 import './App.css';
 
 function useOAuthRedirectNotice() {
@@ -137,6 +138,7 @@ function App() {
               error={metaError}
               onConnect={connectMeta}
             />
+            <AssessmentPanel workspaceId={activeWorkspaceId} />
           </>
         ) : (
           !workspacesLoading && (

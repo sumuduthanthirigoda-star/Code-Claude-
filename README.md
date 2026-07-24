@@ -14,6 +14,13 @@ Stack: **React + TypeScript (Vite)** on **Netlify**, backed by **Supabase** (Pos
 - `products` — catalog synced in from a store connection; written only by the `sync-catalog` function.
 - `ad_creatives` — LLM-generated ad copy variants for a campaign.
 - `meta_connections` / `meta_secrets` — one Meta ad account connection per workspace; `meta_secrets` (the access token) follows the same no-client-policy pattern as `integration_secrets`.
+- `assessment_traits` / `assessment_templates` / `assessment_blocks` / `assessment_statements` — a workspace-scoped forced-choice ("Most/Least") talent-assessment builder. A template is a set of question blocks; each block holds up to 4 statements, each statement tagged with the trait it measures and a `direction` (+1/-1) that is the per-statement scoring weight.
+- `assessment_invitations` — one row per candidate invited to a template, keyed by an unguessable `token` (the candidate has no Supabase session — the emailed link *is* their auth).
+- `assessment_responses` / `assessment_trait_scores` — a candidate's Most/Least pick per block, and the final per-trait tally computed once every block is answered. RLS only grants workspace members read access; all writes go through the token-based edge functions using the `service_role` key.
+
+### Assessment scoring model
+
+Scoring is **ipsative**: for each answered block, the statement picked "most like me" credits its trait by `direction`, and the statement picked "least like me" credits its trait by `-direction` (see `supabase/functions/_shared/scoring.ts`, unit-tested in `scoring.test.ts`, run with `deno test supabase/functions/_shared/scoring.test.ts`). Raw per-trait scores only rank traits against each other for one candidate — they are not directly comparable across candidates without a normative conversion, which is inherent to forced-choice formats. `appearances` (how many answered blocks included a trait at all) is tracked alongside `raw_score` so scores can be normalized later if needed.
 
 ## Edge Functions
 
@@ -27,6 +34,9 @@ Located in `supabase/functions/`, deployed with `npx supabase functions deploy <
 | `meta-oauth-start` | Builds the signed Facebook OAuth dialog URL for a workspace. | `META_APP_ID`, `META_STATE_SECRET`, `META_REDIRECT_URI` |
 | `meta-oauth-callback` | Handles Meta's OAuth redirect, exchanges the code for a long-lived token, stores it. Public endpoint (`verify_jwt = false`) — trust comes from the signed `state` param, not a Supabase session. | above, plus `META_APP_SECRET`, `APP_URL` |
 | `publish-campaign` | Publishes a campaign + its latest ad creative to Meta (Campaign → Ad Set → Ad Creative → Ad), always created **paused** — nothing goes live/spends money without a human activating it in Ads Manager. | *(uses the workspace's stored Meta token)* |
+| `send-assessment-invite` | Validates a template is ready (every block has exactly 4 statements), generates a candidate invitation token, and emails the candidate a link via Resend. | `RESEND_API_KEY`, optionally `APP_URL`, `ASSESSMENT_EMAIL_FROM` |
+| `get-assessment` | Public (`verify_jwt = false`) — a candidate loads their assessment by token. Never returns each statement's trait/direction, so the forced-choice format can't be gamed client-side. | *(none beyond project secrets)* |
+| `submit-assessment-response` | Public (`verify_jwt = false`) — records one block's Most/Least answer, re-validating the forced-choice constraint server-side. Once every block is answered, computes final trait scores and marks the invitation completed. | *(none beyond project secrets)* |
 
 Set secrets with `npx supabase secrets set KEY=value` (or in bulk via `--env-file`). `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` are provided automatically to every function.
 
