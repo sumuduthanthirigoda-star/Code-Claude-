@@ -413,14 +413,6 @@ enabled = true
 # this function must verify the signed OAuth `state` param itself instead.
 [functions.meta-oauth-callback]
 verify_jwt = false
-
-# Candidates taking an assessment have no Supabase session — access is
-# gated by the unguessable invitation token instead.
-[functions.get-assessment]
-verify_jwt = false
-
-[functions.submit-assessment-response]
-verify_jwt = false
 # Directory under `supabase/` where declarative files are written.
 # declarative_schema_path = "./database"
 # JSON string passed through to pg-delta SQL formatting.
